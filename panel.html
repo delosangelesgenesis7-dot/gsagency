@@ -198,8 +198,8 @@ tr:hover td{background:var(--bg)}
 
 <section id="compras" class="sec">
   <div class="ph"><h1>Compras 🎉</h1><button class="btn btnp" id="btnNCo"><i class="fas fa-plus"></i> Nueva Compra</button></div>
-  <div class="sg" style="margin-bottom:20px"><div class="sc u"><div class="sn" id="tV">$0</div><div class="sl">Total Ventas</div></div></div>
-  <div class="tw"><table><thead><tr><th>Cliente</th><th>Proyecto</th><th>Producto</th><th>Monto</th><th>Fecha</th></tr></thead><tbody id="tC"></tbody></table></div>
+  <div class="sg" style="margin-bottom:20px"><div class="sc u"><div class="sn" id="tV">€0</div><div class="sl">Total Ventas</div></div><div class="sc u"><div class="sn" id="tCom" style="color:var(--ac,#c4a455)">€0</div><div class="sl">Total Comisiones</div></div></div>
+  <div class="tw"><table><thead><tr><th>Cliente</th><th>Proyecto</th><th>Producto</th><th>Monto</th><th>Comisión</th><th>Fecha</th></tr></thead><tbody id="tC"></tbody></table></div>
 </section>
 
 <section id="proyectos" class="sec">
@@ -300,7 +300,9 @@ tr:hover td{background:var(--bg)}
   <div class="fg" id="iCNomWrap"><label>Nombre del cliente</label><input type="text" id="iCNom" placeholder="Nombre del cliente"></div>
   <div class="fg"><label>Proyecto</label><select id="iCProy"><option value="">Sin proyecto</option></select></div>
   <div class="fg"><label>Producto/Servicio</label><input type="text" id="iCPr" placeholder="Nombre del producto"></div>
-  <div class="fg"><label>Monto ($)</label><input type="number" id="iCM" placeholder="0.00" step="0.01"></div>
+  <div class="fg"><label>Monto (€)</label><input type="number" id="iCM" placeholder="0.00" step="0.01" oninput="calcComision()"></div>
+  <div class="fg"><label>Mi comisión (%)</label><input type="number" id="iCPct" placeholder="Ej: 7" step="0.1" min="0" max="100" oninput="calcComision()"></div>
+  <div class="fg" id="iCComWrap" style="display:none"><label>Gano de esta venta</label><div style="background:var(--bg2,#f5f5f5);border:1px solid var(--brd,#ddd);border-radius:8px;padding:10px 14px;font-size:1.1rem;font-weight:700;color:var(--ac,#c4a455)" id="iCComDisplay">€0.00</div></div>
   <div class="fg"><label>Notas</label><textarea id="iCN" placeholder="Notas..."></textarea></div>
   <button class="btn btnp" id="btnSCo">Registrar</button>
 </div></div>
@@ -683,6 +685,20 @@ function rLls(){
   tb.querySelectorAll('[data-oco2]').forEach(function(el){el.onclick=function(){document.getElementById('iCId').value=el.dataset.oco2;document.getElementById('iCNomWrap').style.display='none';upCoSel();openM('mCo');};});
 }
 
+// ── COMISIÓN AUTOMÁTICA ────────────────────────────
+function calcComision(){
+  var monto=parseFloat(document.getElementById('iCM').value)||0;
+  var pct=parseFloat(document.getElementById('iCPct').value)||0;
+  var wrap=document.getElementById('iCComWrap');
+  var disp=document.getElementById('iCComDisplay');
+  if(monto>0&&pct>0){
+    wrap.style.display='block';
+    disp.textContent='€'+(monto*pct/100).toFixed(2);
+  } else {
+    wrap.style.display='none';
+  }
+}
+
 // ── COMPRAS ────────────────────────────────────────
 document.getElementById('btnSCo').onclick=function(){
   var pid=parseInt(document.getElementById('iCId').value)||0;
@@ -690,18 +706,24 @@ document.getElementById('btnSCo').onclick=function(){
   var nombre=p?p.nombre:document.getElementById('iCNom').value.trim();
   if(!nombre)return;
   var prid=p?p.pid:(parseInt(document.getElementById('iCProy').value)||null);
-  D.compras.push({id:Date.now(),pid:pid,nombre:nombre,prid:prid,producto:document.getElementById('iCPr').value,monto:parseFloat(document.getElementById('iCM').value)||0,notas:document.getElementById('iCN').value,fecha:new Date().toISOString()});
+  var monto=parseFloat(document.getElementById('iCM').value)||0;
+  var pct=parseFloat(document.getElementById('iCPct').value)||0;
+  var comision=monto*pct/100;
+  D.compras.push({id:Date.now(),pid:pid,nombre:nombre,prid:prid,producto:document.getElementById('iCPr').value,monto:monto,comisionPct:pct,comision:comision,notas:document.getElementById('iCN').value,fecha:new Date().toISOString()});
   if(p)p.estado='compra';
-  document.getElementById('iCPr').value='';document.getElementById('iCM').value='';document.getElementById('iCN').value='';
+  document.getElementById('iCPr').value='';document.getElementById('iCM').value='';document.getElementById('iCPct').value='';document.getElementById('iCN').value='';document.getElementById('iCComWrap').style.display='none';
   save();closeM('mCo');rCos();rPros();
 };
 function rCos(){
   var tb=document.getElementById('tC');
   var tot=D.compras.reduce(function(s,c){return s+c.monto;},0);
-  document.getElementById('tV').textContent='$'+tot.toFixed(2);
+  var totCom=D.compras.reduce(function(s,c){return s+(c.comision||0);},0);
+  document.getElementById('tV').textContent='€'+tot.toFixed(2);
+  document.getElementById('tCom').textContent='€'+totCom.toFixed(2);
   if(!D.compras.length){tb.innerHTML='<tr><td colspan="5" style="text-align:center;color:var(--mu);padding:20px">No hay compras</td></tr>';return;}
   tb.innerHTML=[...D.compras].sort(function(a,b){return new Date(b.fecha)-new Date(a.fecha);}).map(function(c){
-    return'<tr><td><strong>'+c.nombre+'</strong></td><td>'+gPN(c.prid)+'</td><td>'+c.producto+'</td><td><strong>$'+c.monto.toFixed(2)+'</strong></td><td>'+new Date(c.fecha).toLocaleDateString()+'</td></tr>';
+    var comStr=c.comisionPct?('<span style="color:var(--ac,#c4a455);font-weight:700">€'+(c.comision||0).toFixed(2)+'</span> <small style="color:var(--mu,#999">('+c.comisionPct+'%)</small>'):'—';
+    return'<tr><td><strong>'+c.nombre+'</strong></td><td>'+gPN(c.prid)+'</td><td>'+c.producto+'</td><td><strong>€'+c.monto.toFixed(2)+'</strong></td><td>'+comStr+'</td><td>'+new Date(c.fecha).toLocaleDateString()+'</td></tr>';
   }).join('');
 }
 
